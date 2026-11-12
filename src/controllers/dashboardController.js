@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const { clientEstIdentifie, coordonneesObligatoires } = require('../lib/coordonnees');
 
 function debutAujourdhui() {
   const d = new Date();
@@ -108,8 +109,24 @@ async function obtenirDashboard(req, res) {
     };
   }));
 
+  // Collecte des coordonnées : ventes du jour avec ou sans client identifié.
+  const [coordActif, ventesCoord] = await Promise.all([
+    coordonneesObligatoires(),
+    prisma.vente.findMany({
+      where,
+      select: { sansCoordonnees: true, client: { select: { nomComplet: true, estComptoir: true, telephone: true } } },
+    }),
+  ]);
+  const coordonnees = {
+    actif: coordActif,
+    ventes: ventesCoord.length,
+    sansClient: ventesCoord.filter((v) => !clientEstIdentifie(v.client)).length,
+    derogations: ventesCoord.filter((v) => v.sansCoordonnees).length,
+  };
+
   res.json({
     date: new Date().toISOString().slice(0, 10),
+    coordonnees,
     ventes: { nombre: ventesDuJour.length, total: totalVentes },
     depenses: { nombre: depensesDuJour.length, total: totalDepenses },
     resultatJour: totalVentes - totalDepenses,

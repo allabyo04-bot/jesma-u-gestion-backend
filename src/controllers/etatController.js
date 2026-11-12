@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const { clientEstIdentifie, coordonneesObligatoires, MOTIFS_SANS_COORDONNEES } = require('../lib/coordonnees');
 
 function debutJournee(date) {
   const d = date ? new Date(date) : new Date();
@@ -410,8 +411,77 @@ async function produitsPeremptionProche(req, res) {
   res.json({ jours, resultats });
 }
 
+// GET /api/etats/coordonnees?dateDebut=&dateFin=&lieuId=   (ADMIN)
+// Collecte des coordonnées clients : sur la période, combien de ventes ont un client identifié
+// (nom + téléphone valide), combien n'en ont pas, et pour chaque caissière la part de ventes
+// identifiées. « Dérogations » = ventes passées sans coordonnées avec un motif (règle active).
+// Utile AVANT d'allumer la règle : le pourcentage actuel dit d'où l'on part.
+async function coordonneesClients(req, res) {
+  const { dateDebut, dateFin, lieuId } = req.query;
+  const where = { statut: 'VALIDEE' };
+  const periode = {};
+  if (dateDebut) { const d = new Date(dateDebut); d.setHours(0, 0, 0, 0); periode.gte = d; }
+  if (dateFin) { const d = new Date(dateFin); d.setHours(23, 59, 59, 999); periode.lte = d; }
+  if (Object.keys(periode).length > 0) where.createdAt = periode;
+  if (lieuId) where.lieuId = Number(lieuId);
+
+  const ventes = await prisma.vente.findMany({
+    where,
+    select: {
+      id: true, numero: true, createdAt: true, totalNet: true,
+      sansCoordonnees: true, motifSansCoordonnees: true, detailSansCoordonnees: true,
+      utilisateurId: true,
+      utilisateur: { select: { nomComplet: true } },
+      client: { select: { nomComplet: true, estComptoir: true, telephone: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+  const parCaissiere = {};
+  const parMotif = Object.fromEntries(Object.keys(MOTIFS_SANS_COORDONNEES).map((c) => [c, 0]));
+  let identifiees = 0;
+  let derogations = 0;
+
+  for (const v of ventes) {
+    const ok = clientEstIdentifie(v.client);
+    if (ok) identifiees += 1;
+    if (v.sansCoordonnees) {
+      derogations += 1;
+      if (parMotif[v.motifSansCoordonnees] !== undefined) parMotif[v.motifSansCoordonnees] += 1;
+    }
+    const nom = v.utilisateur?.nomComplet || '—';
+    const ligne = parCaissiere[v.utilisateurId] || (parCaissiere[v.utilisateurId] = {
+      utilisateurId: v.utilisateurId, nom, ventes: 0, identifiees: 0, sansClient: 0, derogations: 0, montantSansClient: 0,
+    });
+    ligne.ventes += 1;
+    if (ok) ligne.identifiees += 1;
+    else { ligne.sansClient += 1; ligne.montantSansClient += Number(v.totalNet); }
+    if (v.sansCoordonnees) ligne.derogations += 1;
+  }
+
+  res.json({
+    regleActive: await coordonneesObligatoires(),
+    total: {
+      ventes: ventes.length,
+      identifiees,
+      sansClient: ventes.length - identifiees,
+      derogations,
+      pourcentageIdentifiees: pct(identifiees, ventes.length),
+    },
+    parCaissiere: Object.values(parCaissiere)
+      .map((l) => ({ ...l, pourcentageIdentifiees: pct(l.identifiees, l.ventes) }))
+      .sort((a, b) => a.pourcentageIdentifiees - b.pourcentageIdentifiees),
+    parMotif: Object.entries(MOTIFS_SANS_COORDONNEES).map(([code, libelle]) => ({ code, libelle, nombre: parMotif[code] })),
+    dernieresDerogations: ventes.filter((v) => v.sansCoordonnees).slice(0, 50).map((v) => ({
+      numero: v.numero, date: v.createdAt, montant: Number(v.totalNet), caissiere: v.utilisateur?.nomComplet || '—',
+      motif: MOTIFS_SANS_COORDONNEES[v.motifSansCoordonnees] || v.motifSansCoordonnees, detail: v.detailSansCoordonnees,
+    })),
+  });
+}
+
 module.exports = {
-  margeParProduit, recapBoutique, meilleurVendeur,
+  coordonneesClients, margeParProduit, recapBoutique, meilleurVendeur,
   parDate, parModePaiement, parType, fermetureCaisse,
   exporterMargeCsv, exporterVentesCsv, exporterDepensesCsv,
   produitsPeremptionProche,

@@ -310,6 +310,9 @@ model Client {
 
   achatsConsecutifs       Int     @default(0)
   montantCumuleConsecutif Decimal @default(0)
+  // Suivi « Clients à relancer » / « Clients à remercier » : date du dernier message envoyé (null = jamais).
+  derniereRelanceLe       DateTime?
+  derniereRemerciementLe  DateTime?
 
   createdAt     DateTime @default(now())
 
@@ -379,6 +382,11 @@ enum TypeVente {
 model Vente {
   id             Int          @id @default(autoincrement())
   numero         String       @unique
+  // Vente faite sans identifier le client (règle « coordonnées obligatoires » active) :
+  // motif choisi à la caisse (REFUS, SANS_TELEPHONE, AUTRE) et précision pour AUTRE.
+  sansCoordonnees        Boolean @default(false)
+  motifSansCoordonnees   String?
+  detailSansCoordonnees  String?
   clientId       Int?
   client         Client?      @relation(fields: [clientId], references: [id])
   utilisateurId  Int
@@ -744,4 +752,11 @@ model VenteEnAttente {
   motifRemise   String?
   panier        Json
   createdAt     DateTime    @default(now())
+}
+// Réglages de l'application modifiables par un administrateur (clé / valeur texte).
+// Premier usage : COORDONNEES_OBLIGATOIRES (« true » / « false »).
+model ReglageApp {
+  cle       String   @id
+  valeur    String
+  updatedAt DateTime @updatedAt
 }

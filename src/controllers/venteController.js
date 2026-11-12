@@ -4,6 +4,7 @@ const { enregistrerActivite } = require('../lib/journal');
 const { hacherCode } = require('./remiseParametreController');
 
 const { SEUIL_FIDELITE_MONTANT, SEUIL_FIDELITE_ACHATS, estClientSansFidelite } = require('../lib/fidelite');
+const { MOTIFS_SANS_COORDONNEES, clientEstIdentifie, coordonneesObligatoires } = require('../lib/coordonnees');
 
 function genererNumeroVente() {
   const maintenant = new Date();
@@ -61,7 +62,7 @@ async function creerVente(req, res) {
   const {
     clientId, vendeurId, lieuId, remiseMontant, motifRemise,
     carteCadeauCode, avoirCode, proFormaId, typeVente, lignes, paiements,
-    codeDeblocageRemise,
+    codeDeblocageRemise, sansCoordonnees,
   } = req.body;
   const utilisateurId = req.user.id;
 
@@ -83,6 +84,32 @@ async function creerVente(req, res) {
       return res.status(400).json({ error: 'Aucun client sélectionné, et "Client Comptoir" n\'existe pas encore.' });
     }
     clientIdFinal = comptoir.id;
+  }
+
+  // ---- Coordonnées du client ----
+  // Règle active (allumée par un administrateur) : il faut un client identifié (nom + téléphone
+  // valide). À défaut, la vente reste possible mais avec un motif de dérogation, enregistré et
+  // visible dans le rapport « Collecte des coordonnées ». Un crédit exige toujours un client.
+  let sansCoordonneesEnreg = null;
+  if (await coordonneesObligatoires()) {
+    const clientVente = await prisma.client.findUnique({ where: { id: clientIdFinal } });
+    if (!clientEstIdentifie(clientVente)) {
+      if (type === 'CREDIT') {
+        return res.status(400).json({ error: 'Une vente à crédit exige un client avec son nom et son numéro de téléphone.' });
+      }
+      const motif = sansCoordonnees?.motif;
+      if (!MOTIFS_SANS_COORDONNEES[motif]) {
+        return res.status(400).json({
+          code: 'COORDONNEES_REQUISES',
+          error: 'Coordonnées du client requises : choisissez ou créez le client (nom et téléphone), ou indiquez le motif de la vente sans coordonnées.',
+        });
+      }
+      const detail = String(sansCoordonnees.detail || '').trim();
+      if (motif === 'AUTRE' && detail.length < 3) {
+        return res.status(400).json({ error: 'Précisez le motif de la vente sans coordonnées (3 caractères au moins).' });
+      }
+      sansCoordonneesEnreg = { motif, detail: detail || null };
+    }
   }
 
   const listePaiements = Array.isArray(paiements) ? paiements : [];
@@ -160,6 +187,9 @@ async function creerVente(req, res) {
       const vente = await tx.vente.create({
         data: {
           numero: genererNumeroVente(),
+          sansCoordonnees: !!sansCoordonneesEnreg,
+          motifSansCoordonnees: sansCoordonneesEnreg?.motif ?? null,
+          detailSansCoordonnees: sansCoordonneesEnreg?.detail ?? null,
           clientId: clientIdFinal,
           vendeurId: vendeurId ? Number(vendeurId) : null,
           lieuId: Number(lieuId),
@@ -254,6 +284,14 @@ async function creerVente(req, res) {
             montantDemande: remise,
             motif: motifRemise || null,
           },
+        });
+      }
+
+      if (sansCoordonneesEnreg) {
+        await enregistrerActivite(tx, {
+          type: 'VENTE_SANS_COORDONNEES',
+          description: `Vente ${vente.numero} sans coordonnées — ${MOTIFS_SANS_COORDONNEES[sansCoordonneesEnreg.motif]}${sansCoordonneesEnreg.detail ? ` (${sansCoordonneesEnreg.detail})` : ''}.`,
+          utilisateurId,
         });
       }
 

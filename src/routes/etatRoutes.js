@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
-  margeParProduit, recapBoutique, meilleurVendeur,
+  coordonneesClients, margeParProduit, recapBoutique, meilleurVendeur,
   parDate, parModePaiement, parType, fermetureCaisse,
   exporterMargeCsv, exporterVentesCsv, exporterDepensesCsv,
   produitsPeremptionProche,
@@ -11,6 +11,7 @@ const { requireAuth, requireRole, requireModule } = require('../middleware/auth'
 router.get('/marge-produits', requireAuth, requireRole('ADMIN'), margeParProduit);
 router.get('/marge-produits/export.csv', requireAuth, requireRole('ADMIN'), exporterMargeCsv);
 router.get('/recap-boutique', requireAuth, requireRole('ADMIN'), recapBoutique);
+router.get('/coordonnees', requireAuth, requireRole('ADMIN'), coordonneesClients);
 router.get('/meilleur-vendeur', requireAuth, meilleurVendeur);
 router.get('/par-date', requireAuth, parDate);
 router.get('/par-mode-paiement', requireAuth, parModePaiement);
