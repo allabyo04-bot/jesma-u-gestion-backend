@@ -202,7 +202,7 @@ async function listerCodesAImprimer(req, res) {
 // file d'attente (nouveautés reçues) ou pour n'importe quel article choisi à la
 // demande (réimpression). Remet quantiteAImprimer à 0 pour les articles concernés.
 async function imprimerEtiquettes(req, res) {
-  const { lignes, decalageX, decalageY } = req.body;
+  const { lignes, decalageX, decalageY, format } = req.body;
   if (!Array.isArray(lignes) || lignes.length === 0) {
     return res.status(400).json({ error: 'Aucune étiquette à imprimer.' });
   }
@@ -246,12 +246,56 @@ async function imprimerEtiquettes(req, res) {
     data: { quantiteAImprimer: 0 },
   });
 
-  const html = construireHtmlEtiquettes(blocsEtiquettes.join('\n'), articlesIgnores, blocsEtiquettes.length, decalageX, decalageY);
+  const html = construireHtmlEtiquettes(blocsEtiquettes.join('\n'), articlesIgnores, blocsEtiquettes.length, decalageX, decalageY, format);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(html);
 }
 
-function construireHtmlEtiquettes(contenu, articlesIgnores = [], nbEtiquettes = 0, decalageX = 0, decalageY = 0) {
+// Format par défaut : rouleau d'étiquettes 38 x 25 mm (imprimante thermique d'étiquettes),
+// une étiquette par page. Le format planche A4 (modèle "65") reste disponible avec format = 'A4'.
+function construireHtmlEtiquettesRouleau(contenu, articlesIgnores = [], decalageX = 0, decalageY = 0) {
+  const messageAlerte = articlesIgnores.length > 0
+    ? `alert(${JSON.stringify(`⚠️ Code-barre invalide, imprimé sans visuel code-barre pour : ${articlesIgnores.join(', ')}\\nPense à régénérer leur code-barre.`)});`
+    : '';
+  const dx = Number(decalageX) || 0;
+  const dy = Number(decalageY) || 0;
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Étiquettes à imprimer - Jesma U</title>
+<style>
+  @page { size: 38mm 25mm; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+  .etiquette {
+    width: 38mm; height: 25mm; padding: 0.8mm 0.8mm;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; overflow: hidden;
+    page-break-after: always; break-after: page;
+    position: relative; left: ${dx}mm; top: ${dy}mm;
+  }
+  .etiquette:last-child { page-break-after: auto; break-after: auto; }
+  .designation {
+    width: 100%; font-size: 11px; font-weight: bold; line-height: 1.1;
+    white-space: nowrap; overflow: hidden; text-overflow: clip;
+  }
+  .prix { width: 100%; font-size: 13px; font-weight: bold; margin-top: 0.6mm; }
+  .etiquette svg { width: 35mm; height: 9mm; margin-top: 0.6mm; }
+  .code { font-size: 8.5px; letter-spacing: 0.3px; margin-top: 0.3mm; }
+  .reference { font-size: 10px; font-weight: bold; letter-spacing: 0.4px; margin-top: 0.4mm; font-family: 'Courier New', monospace; }
+</style>
+</head>
+<body>
+  ${contenu || '<p>Aucune étiquette en attente.</p>'}
+  <script>${messageAlerte} window.print();</script>
+</body>
+</html>`;
+}
+
+function construireHtmlEtiquettes(contenu, articlesIgnores = [], nbEtiquettes = 0, decalageX = 0, decalageY = 0, format = 'ROULEAU') {
+  if (format !== 'A4') return construireHtmlEtiquettesRouleau(contenu, articlesIgnores, decalageX, decalageY);
+
   const messageAlerte = articlesIgnores.length > 0
     ? `alert(${JSON.stringify(`⚠️ Code-barre invalide, imprimé sans visuel code-barre pour : ${articlesIgnores.join(', ')}\\nPense à régénérer leur code-barre.`)});`
     : '';
