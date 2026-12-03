@@ -2,6 +2,7 @@ const cloudinary = require('../../config/cloudinary');
 const prisma = require('../lib/prisma');
 const { genererCodeBarreInterne } = require('../utils/barcode');
 const { genererSvgEAN13 } = require('../utils/ean13');
+const { genererSvgCode128 } = require('../utils/code128');
 const { enregistrerActivite } = require('../lib/journal');
 const { appliquerMouvementStock } = require('../lib/stock');
 
@@ -221,7 +222,9 @@ async function imprimerEtiquettes(req, res) {
     let svgCodeBarre = '';
     if (article.codeBarre) {
       try {
-        svgCodeBarre = genererSvgEAN13(article.codeBarre);
+        svgCodeBarre = /^\d{13}$/.test(article.codeBarre)
+          ? genererSvgEAN13(article.codeBarre)
+          : genererSvgCode128(article.codeBarre);
       } catch {
         svgCodeBarre = '';
         if (!articlesIgnores.includes(article.reference)) articlesIgnores.push(article.reference);
