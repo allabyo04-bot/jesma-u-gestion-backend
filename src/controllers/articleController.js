@@ -269,7 +269,7 @@ function construireHtmlEtiquettesRouleau(contenu, articlesIgnores = [], decalage
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
   .etiquette {
-    width: 38mm; height: 25mm; padding: 0.8mm 0.8mm;
+    width: 38mm; height: 25mm; padding: 1.2mm 0.8mm 1.8mm;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; overflow: hidden;
     page-break-after: always; break-after: page;
@@ -277,13 +277,13 @@ function construireHtmlEtiquettesRouleau(contenu, articlesIgnores = [], decalage
   }
   .etiquette:last-child { page-break-after: auto; break-after: auto; }
   .designation {
-    width: 100%; font-size: 11px; font-weight: bold; line-height: 1.1;
-    white-space: nowrap; overflow: hidden; text-overflow: clip;
+    width: 100%; font-size: 8.5px; font-weight: bold; line-height: 1.05;
+    max-height: 2.3em; overflow: hidden; word-break: break-word;
   }
-  .prix { width: 100%; font-size: 13px; font-weight: bold; margin-top: 0.6mm; }
-  .etiquette svg { width: 35mm; height: 9mm; margin-top: 0.6mm; }
-  .code { font-size: 8.5px; letter-spacing: 0.3px; margin-top: 0.3mm; }
-  .reference { font-size: 10px; font-weight: bold; letter-spacing: 0.4px; margin-top: 0.4mm; font-family: 'Courier New', monospace; }
+  .prix { width: 100%; font-size: 12px; font-weight: bold; margin-top: 0.3mm; }
+  .etiquette svg { width: 34mm; height: 7mm; margin-top: 0.3mm; }
+  .code { font-size: 7.5px; letter-spacing: 0.3px; margin-top: 0.2mm; line-height: 1.1; }
+  .reference { font-size: 9px; font-weight: bold; letter-spacing: 0.4px; margin-top: 0.2mm; line-height: 1.1; font-family: 'Courier New', monospace; }
 </style>
 </head>
 <body>
