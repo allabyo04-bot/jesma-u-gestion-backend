@@ -523,7 +523,45 @@ async function supprimerVenteEnAttente(req, res) {
   }
 }
 
+// POST /api/ventes/:id/rattacher-client   { clientId }   (ADMIN)
+// Rattache une vente enregistrée au « Client Comptoir » à une vraie cliente (la caissière
+// n'avait pas choisi la cliente à la caisse). La vente elle-même (articles, paiements, stock,
+// montants) n'est pas touchée : seul le lien avec la cliente change. Le point de fidélité
+// de la vente (si elle atteint le seuil) est compté pour la cliente, et l'action est tracée.
+async function rattacherClient(req, res) {
+  const id = Number(req.params.id);
+  const clientId = Number(req.body.clientId);
+  if (!id || !clientId) return res.status(400).json({ error: 'Vente et cliente requises.' });
+
+  try {
+    const resultat = await prisma.$transaction(async (tx) => {
+      const vente = await tx.vente.findUnique({ where: { id }, include: { client: true } });
+      if (!vente) throw new Error('Vente introuvable.');
+      if (vente.statut !== 'VALIDEE') throw new Error('Seule une vente validée peut être rattachée.');
+      if (!vente.client || !vente.client.estComptoir) {
+        throw new Error('Cette vente est déjà rattachée à une cliente : seules les ventes du comptoir peuvent être rattachées.');
+      }
+      const cliente = await tx.client.findUnique({ where: { id: clientId } });
+      if (!cliente) throw new Error('Cliente introuvable.');
+      if (estClientSansFidelite(cliente)) throw new Error('Choisis une vraie cliente (pas le comptoir).');
+
+      await tx.vente.update({ where: { id }, data: { clientId } });
+      await mettreAJourFidelite(tx, clientId, vente.totalNet);
+      await enregistrerActivite(tx, {
+        type: 'RATTACHEMENT_VENTE_CLIENT',
+        description: `Vente ${vente.numero} (${Number(vente.totalNet).toLocaleString('fr-FR')} F) rattachée du comptoir à ${cliente.nomComplet}.`,
+        utilisateurId: req.user.id,
+      });
+      return { numero: vente.numero, cliente: cliente.nomComplet };
+    });
+    res.json(resultat);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+}
+
 module.exports = {
+  rattacherClient,
   creerVente, annulerVente, listerVentes,
   demanderAnnulation, listerDemandesAnnulation, rejeterAnnulation,
   listerVentesEnAttente, creerVenteEnAttente, supprimerVenteEnAttente,
