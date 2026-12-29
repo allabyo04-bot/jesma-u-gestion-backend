@@ -63,7 +63,7 @@ async function creerVente(req, res) {
   const {
     clientId, vendeurId, lieuId, remiseMontant, motifRemise,
     carteCadeauCode, avoirCode, proFormaId, typeVente, lignes, paiements,
-    codeDeblocageRemise, sansCoordonnees, appliquerFraisPaiement,
+    codeDeblocageRemise, sansCoordonnees,
   } = req.body;
   const utilisateurId = req.user.id;
 
@@ -121,8 +121,9 @@ async function creerVente(req, res) {
     }
   }
 
-  // Frais mobile / carte (option de caisse) : calculés ici, hors transaction, d'après les paiements envoyés.
-  const fraisPaiementCalcule = appliquerFraisPaiement ? await calculerFraisPaiement(listePaiements) : 0;
+  // Frais mobile / carte (option de caisse, automatique quand elle est allumée) : calculés ici, hors transaction,
+  // uniquement sur la part des paiements réglée par ces modes (paiement mixte compris).
+  const fraisPaiementCalcule = await calculerFraisPaiement(listePaiements);
 
   try {
     const resultat = await prisma.$transaction(async (tx) => {
