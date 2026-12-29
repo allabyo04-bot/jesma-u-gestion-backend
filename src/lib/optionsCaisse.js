@@ -52,4 +52,14 @@ async function calculerFraisPaiement(paiements) {
   return Math.round((base * opt.tauxFraisPaiement) / 100);
 }
 
-module.exports = { MODES_AVEC_FRAIS, lireOptionsCaisse, ecrireOptionsCaisse, calculerFraisPaiement };
+// Propriétaire des interrupteurs : tant qu'il n'est pas défini, tout administrateur peut les modifier ;
+// une fois défini (bouton « Me réserver ces interrupteurs »), seul ce compte le peut.
+async function lireProprietaire() {
+  return (await lire('OPTIONS_CAISSE_PROPRIETAIRE')) || null;
+}
+
+async function definirProprietaire(nomUtilisateur) {
+  await ecrire('OPTIONS_CAISSE_PROPRIETAIRE', nomUtilisateur);
+}
+
+module.exports = { lireProprietaire, definirProprietaire, MODES_AVEC_FRAIS, lireOptionsCaisse, ecrireOptionsCaisse, calculerFraisPaiement };
