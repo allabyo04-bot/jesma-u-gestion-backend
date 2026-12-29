@@ -2,6 +2,7 @@ const prisma = require('../lib/prisma');
 const { appliquerMouvementStock } = require('../lib/stock');
 const { enregistrerActivite } = require('../lib/journal');
 const { hacherCode } = require('./remiseParametreController');
+const { calculerFraisPaiement } = require('../lib/optionsCaisse');
 
 const { SEUIL_FIDELITE_MONTANT, SEUIL_FIDELITE_ACHATS, estClientSansFidelite } = require('../lib/fidelite');
 const { MOTIFS_SANS_COORDONNEES, clientEstIdentifie, coordonneesObligatoires } = require('../lib/coordonnees');
@@ -62,7 +63,7 @@ async function creerVente(req, res) {
   const {
     clientId, vendeurId, lieuId, remiseMontant, motifRemise,
     carteCadeauCode, avoirCode, proFormaId, typeVente, lignes, paiements,
-    codeDeblocageRemise, sansCoordonnees,
+    codeDeblocageRemise, sansCoordonnees, appliquerFraisPaiement,
   } = req.body;
   const utilisateurId = req.user.id;
 
@@ -119,6 +120,9 @@ async function creerVente(req, res) {
       return res.status(400).json({ error: 'Chaque paiement doit avoir un mode et un montant positif.' });
     }
   }
+
+  // Frais mobile / carte (option de caisse) : calculés ici, hors transaction, d'après les paiements envoyés.
+  const fraisPaiementCalcule = appliquerFraisPaiement ? await calculerFraisPaiement(listePaiements) : 0;
 
   try {
     const resultat = await prisma.$transaction(async (tx) => {
@@ -197,6 +201,7 @@ async function creerVente(req, res) {
           typeVente: type,
           totalHT,
           remiseMontant: remise,
+          fraisPaiement: fraisPaiementCalcule,
           totalNet,
           modePaiement: modePaiementResume,
           carteCadeauUtiliseeId: carteCadeau ? carteCadeau.id : null,

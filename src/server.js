@@ -24,6 +24,7 @@ const fideliteRoutes = require('./routes/fideliteRoutes');
 const journalRoutes = require('./routes/journalRoutes');
 const roleRoutes = require('./routes/roleRoutes');
 const proFormaRoutes = require('./routes/proFormaRoutes');
+const optionsCaisseRoutes = require('./routes/optionsCaisseRoutes');
 const webhookJekoRoutes = require('./routes/webhookJekoRoutes');
 
 const app = express();
@@ -56,6 +57,7 @@ app.use('/api/retours', retourRoutes);
 app.use('/api/avoirs', avoirRoutes);
 app.use('/api/utilisateurs', utilisateurRoutes);
 app.use('/api/fidelite', fideliteRoutes);
+app.use('/api/options-caisse', optionsCaisseRoutes);
 app.use('/api/journal', journalRoutes);
 app.use('/api/roles', roleRoutes);
 app.use('/api/proforma', proFormaRoutes);

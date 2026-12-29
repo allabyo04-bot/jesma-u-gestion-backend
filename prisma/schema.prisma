@@ -399,6 +399,9 @@ model Vente {
   typeVente      TypeVente    @default(COMPTANT)
   totalHT        Decimal
   remiseMontant  Decimal      @default(0)
+  // Frais de paiement mobile / carte payés EN PLUS du total par le client (option de caisse) : ils ne font
+  // pas partie du total net ni du chiffre d'affaires.
+  fraisPaiement  Decimal      @default(0)
   totalNet       Decimal
   modePaiement   String?
   carteCadeauUtiliseeId Int?
